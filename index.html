@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UnlearnTalk - 7일 언러닝 톡</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .anim-shake { animation: shake 0.35s ease-in-out; }
+    .anim-pop { animation: pop 0.35s ease-in-out; }
+    @media print {
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div class="max-w-xl mx-auto p-4 pb-16 space-y-4">
+    <!-- 상단 헤더 -->
+    <header class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="text-xl font-extrabold text-indigo-600">UnlearnTalk</h1>
+        <p class="text-xs text-slate-500">7일 완성! 직역 습관 버리고 실생활 표현 말하기</p>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="togglePronBtn" onclick="togglePron()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">발음 ON</button>
+        <button onclick="openKeyModal()" class="text-xs px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 font-semibold">🔑 API 키</button>
+        <span id="habitBadge" class="text-xs px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold">완료 0/7</span>
+      </div>
+    </header>
+
+    <!-- 메인 모드 탭 (학습 / 7일 정리노트) -->
+    <div class="no-print grid grid-cols-2 gap-2 bg-white p-1.5 rounded-xl border border-slate-200">
+      <button onclick="setView('study')" id="view-study" class="py-2 rounded-lg text-sm font-bold bg-slate-900 text-white">🎯 오늘의 학습</button>
+      <button onclick="setView('note')" id="view-note" class="py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100">📘 7일 정리노트</button>
+    </div>
+
+    <!-- 학습 화면 -->
+    <div id="studyView" class="space-y-4">
+      <!-- 언어 전환 탭 -->
+      <div class="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-xl border border-slate-200">
+        <button onclick="setLang('en')" id="lang-en" class="py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white">English</button>
+        <button onclick="setLang('jp')" id="lang-jp" class="py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100">日本語</button>
+        <button onclick="setLang('both')" id="lang-both" class="py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100">비교 (EN/JP)</button>
+      </div>
+
+      <!-- 7일 진행 바 -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-slate-600">7일 자동 학습 코스</span>
+          <span id="progressText" class="text-indigo-600">0 / 7일 완료</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-indigo-600 transition-all" style="width:0%"></div>
+        </div>
+        <div id="dayTabs" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+      </section>
+
+      <!-- AI 자동 상황 생성 패널 -->
+      <section class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl p-4 shadow-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold">✨ AI 새 상황 추가 (무제한)</h2>
+          <span id="keyStatus" class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full">키 미설정</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="customTopic" type="text" placeholder="예: 공항 입국 심사, 병원 증상 설명" class="flex-1 rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+          <button onclick="generateScenario()" id="genBtn" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm px-4 py-2 rounded-xl shrink-0">생성</button>
+        </div>
+      </section>
+
+      <!-- 3단계 언러닝 학습 카드 -->
+      <section id="studyArea" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4"></section>
+    </div>
+
+    <!-- 7일 정리노트 화면 -->
+    <div id="noteView" class="hidden space-y-4">
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">📘 7일 언러닝 정리노트</h2>
+            <p class="text-xs text-slate-500">버린 직역 습관과 실생활 표현을 한눈에 복습하세요.</p>
+          </div>
+          <div class="no-print flex gap-2">
+            <button onclick="window.print()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">인쇄 / PDF</button>
+            <button onclick="resetProgress()" class="text-xs px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold">초기화</button>
+          </div>
+        </div>
+        <div id="noteList" class="space-y-3"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- API 키 설정 모달 -->
+  <div id="keyModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-base font-bold">Gemini API 키 설정</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        입력한 키는 현재 기기 브라우저(<code>localStorage</code>)에만 저장되며, GitHub 코드에는 포함되지 않습니다.
+      </p>
+      <input id="apiKeyInput" type="password" placeholder="AIzaSy... 키 붙여넣기" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="clearApiKey()" class="text-xs px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold">키 삭제</button>
+        <button onclick="closeKeyModal()" class="text-xs px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">닫기</button>
+        <button onclick="saveApiKey()" class="text-xs px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-bold">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WEEK_SCENARIOS = [
+      {
+        id: 'day1', day: 'Day 1', title: '카페 주문', icon: '☕', partner: '바리스타', isAI: false,
+        en: { literal: 'I want an iced Americano.', literalPron: '[아이 원트 언 아이스드 아메리카노]', natural: 'Can I get an iced Americano?', naturalPron: '[캔 아이 겟 언 아이스드 아메리카노?]', tip: "'I want'는 직설적입니다. 주문은 'Can I get~?'이 자연스럽습니다.", npc: 'Hi! What can I get for you today?', npcPron: '[하이! 왓 캔 아이 겟 포 유 투데이?]' },
+        jp: { literal: 'アイスコーヒーが欲しいです。', literalPron: '[아이스코-히-가 호시이데스]', natural: 'アイスコーヒーをお願いします。', naturalPron: '[아이스코-히-오 오네가이시마스]', tip: "'〜が欲しい'는 유아적·직설적입니다. '〜をお願いします'를 쓰세요.", npc: 'ご注文はお決まりですか？', npcPron: '[고추-몬와 오키마리데스카?]' }
+      },
+      {
+        id: 'day2', day: 'Day 2', title: '식당 계산', icon: '🍽️', partner: '직원', isAI: false,
+        en: { literal: 'Give me the bill, please.', literalPron: '[기브 미 더 빌, 플리즈]', natural: 'Could we get the check, please?', naturalPron: '[쿠드 위 겟 더 체크, 플리즈?]', tip: "명령조의 'Give me' 대신 'Could we get~?'으로 부드럽게 요청하세요.", npc: 'How was everything with your meal?', npcPron: '[하우 워즈 에브리띵 위드 유어 밀?]' },
+        jp: { literal: 'お金を払いたいです。', literalPron: '[오카네오 하라이타이데스]', natural: 'お会計お願いします。', naturalPron: '[오카이케이 오네가이시마스]', tip: "'돈 내고 싶다' 직역 대신 'お会計(계산)お願いします'가 기본입니다.", npc: 'お食事はいかがでしたか？', npcPron: '[오쇼쿠지와 이카가데시타카?]' }
+      },
+      {
+        id: 'day3', day: 'Day 3', title: '메뉴 추천', icon: '🥗', partner: '서버', isAI: false,
+        en: { literal: 'What is delicious here?', literalPron: '[왓 이즈 딜리셔스 히어?]', natural: 'What do you recommend?', naturalPron: '[왓 두 유 레코멘드?]', tip: "맛있냐는 직역보다 'What do you recommend?'가 원어민 표현입니다.", npc: 'Are you ready to order?', npcPron: '[아 유 레디 투 오더?]' },
+        jp: { literal: 'ここは美味しいものがありますか？', literalPron: '[코코와 오이시이 모노가 아리마스카?]', natural: 'おすすめは何ですか？', naturalPron: '[오스스메와 난데스카?]', tip: "'おすすめ(추천)' 한 단어면 자연스럽게 물어볼 수 있습니다.", npc: '何かお探しですか？', npcPron: '[나니카 오사가시데스카?]' }
+      },
+      {
+        id: 'day4', day: 'Day 4', title: '일정 조율', icon: '📅', partner: '동료', isAI: false,
+        en: { literal: 'I cannot go tomorrow.', literalPron: '[아이 캔낫 고 투모로우]', natural: "Tomorrow is a bit tight. How about Friday?", naturalPron: '[투모로우 이즈 어 빗 타이트. 하우 어바웃 프라이데이?]', tip: "단호한 거절 대신 상황과 대안을 함께 말하면 호감도가 올라갑니다.", npc: 'Can we meet up tomorrow afternoon?', npcPron: '[캔 위 밋 업 투모로우 애프터눈?]' },
+        jp: { literal: '明日は無理です。', literalPron: '[아시타와 무리데스]', natural: '明日はちょっと難しくて…金曜はどうですか？', naturalPron: '[아시타와 촛토 무즈카시쿠테... 킨요-와 도-데스카?]', tip: "직설적인 '無理(무리)' 대신 'ちょっと難しくて'로 완곡하게 말하세요.", npc: '明日の午後、打ち合わせできますか？', npcPron: '[아시타노 고고, 우치아와세 데키마스카?]' }
+      },
+      {
+        id: 'day5', day: 'Day 5', title: '길 묻기', icon: '🗺️', partner: '현지인', isAI: false,
+        en: { literal: 'Where is the subway station?', literalPron: '[웨어 이즈 더 서브웨이 스테이션?]', natural: 'Excuse me, could you point me to the nearest station?', naturalPron: '[익스큐즈 미, 쿠드 유 포인트 미 투 더 니어리스트 스테이션?]', tip: "앞에 'Excuse me'와 'could you~'를 붙여 예의 있게 시작하세요.", npc: 'Yes, how can I help you?', npcPron: '[예스, 하우 캔 아이 헬프 유?]' },
+        jp: { literal: '駅はどこですか？', literalPron: '[에키와 도코데스카?]', natural: 'すみません、駅はどちらですか？', naturalPron: '[스미마센, 에키와 도치라데스카?]', tip: "'どこ'보다 'どちら'를 쓰면 훨씬 정중하고 어른스러운 인상을 줍니다.", npc: 'はい、どうされましたか？', npcPron: '[하이, 도-사레마시타카?]' }
+      },
+      {
+        id: 'day6', day: 'Day 6', title: '쇼핑/사이즈', icon: '🛍️', partner: '점원', isAI: false,
+        en: { literal: 'Do you have a big one?', literalPron: '[두 유 해브 어 빅 원?]', natural: 'Do you have this in a larger size?', naturalPron: '[두 유 해브 디스 인 어 라저 사이즈?]', tip: "'big' 대신 'in a larger size'로 말하면 훨씬 자연스럽습니다.", npc: 'How does that fit?', npcPron: '[하우 더즈 댓 핏?]' },
+        jp: { literal: '大きいものはありますか？', literalPron: '[오오키이 모노와 아리마스카?]', natural: 'もう一つ大きいサイズはありますか？', naturalPron: '[모- 히토츠 오오키이 사이즈와 아리마스카?]', tip: "'もう一つ(한 치수 더)'를 붙이면 원하는 바가 정확히 전달됩니다.", npc: 'サイズはいかがでしたか？', npcPron: '[사이즈와 이카가데시타카?]' }
+      },
+      {
+        id: 'day7', day: 'Day 7', title: '감사/마무리', icon: '🎉', partner: '친구', isAI: false,
+        en: { literal: 'Thank you very much for today.', literalPron: '[땡큐 베리 머치 포 투데이]', natural: 'I had a great time today. Let’s catch up again soon!', naturalPron: '[아이 해드 어 그레이트 타임 투데이. 렛츠 캐치 업 어겐 순!]', tip: "형식적인 감사보다 즐거웠다는 감정과 다음 약속을 덧붙여 보세요.", npc: 'Thanks for coming out today!', npcPron: '[땡스 포 커밍 아웃 투데이!]' },
+        jp: { literal: '今日は本当にありがとう。', literalPron: '[쿄-와 혼토-니 아리가토-]', natural: '今日はすごく楽しかったです！また行きましょう。', naturalPron: '[쿄-와 스고쿠 타노시캇타데스! 마타 이키마쇼-]', tip: "감사보다 '楽しかった(즐거웠다)'를 먼저 말하면 호감도가 크게 오릅니다.", npc: '今日は来てくれてありがとう！', npcPron: '[쿄-와 키테쿠레테 아리가토-!]' }
+      }
+    ];
+
+    let scenarios = JSON.parse(localStorage.getItem('unlearn_week_scenarios') || 'null') || WEEK_SCENARIOS;
+    let completed = JSON.parse(localStorage.getItem('unlearn_completed_ids') || '[]');
+    let currentId = scenarios[0].id;
+    let lang = 'en';
+    let view = 'study';
+    let showPron = JSON.parse(localStorage.getItem('unlearn_pron') ?? 'true');
+    let partnerGender = localStorage.getItem('unlearn_gender') || 'female';
+    let affinity = 50;
+    let reaction = 'neutral';
+
+    function updateHeader() {
+      document.getElementById('togglePronBtn').textContent = showPron ? '발음 ON' : '발음 OFF';
+      const doneWeek = scenarios.filter(s => !s.isAI && completed.includes(s.id)).length;
+      document.getElementById('habitBadge').textContent = `완료 ${doneWeek}/7`;
+      document.getElementById('progressText').textContent = `${doneWeek} / 7일 완료`;
+      document.getElementById('progressBar').style.width = `${Math.min(100, Math.round((doneWeek / 7) * 100))}%`;
+      document.getElementById('keyStatus').textContent = localStorage.getItem('gemini_api_key') ? '키 연결됨' : '키 미설정';
+    }
+
+    function setView(v) {
+      view = v;
+      document.getElementById('studyView').classList.toggle('hidden', v !== 'study');
+      document.getElementById('noteView').classList.toggle('hidden', v !== 'note');
+      document.getElementById('view-study').className = v === 'study' ? 'py-2 rounded-lg text-sm font-bold bg-slate-900 text-white' : 'py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100';
+      document.getElementById('view-note').className = v === 'note' ? 'py-2 rounded-lg text-sm font-bold bg-slate-900 text-white' : 'py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100';
+      if (v === 'note') renderNote();
+    }
+
+    function togglePron() {
+      showPron = !showPron;
+      localStorage.setItem('unlearn_pron', JSON.stringify(showPron));
+      updateHeader();
+      renderStudy();
+      if (view === 'note') renderNote();
+    }
+
+    function setLang(l) {
+      lang = l;
+      ['en', 'jp', 'both'].forEach(k => {
+        document.getElementById(`lang-${k}`).className = k === l
+          ? 'py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white'
+          : 'py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100';
+      });
+      renderStudy();
+    }
+
+    function speak(text, l) {
+      if (!('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = l === 'jp' ? 'ja-JP' : 'en-US';
+      speechSynthesis.speak(u);
+    }
+
+    function renderDayTabs() {
+      document.getElementById('dayTabs').innerHTML = scenarios.map(s => {
+        const isDone = completed.includes(s.id);
+        const isCur = s.id === currentId;
+        return `
+          <button onclick="selectScenario('${s.id}')" class="shrink-0 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${isCur ? 'border-indigo-600 bg-indigo-600 text-white' : isDone ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700'}">
+            ${isDone ? '✅ ' : ''}${s.day || 'AI'} · ${s.title}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectScenario(id) {
+      currentId = id;
+      affinity = completed.includes(id) ? 100 : 50;
+      reaction = completed.includes(id) ? 'happy' : 'neutral';
+      renderDayTabs();
+      renderStudy();
+    }
+
+    function setGender(g) {
+      partnerGender = g;
+      localStorage.setItem('unlearn_gender', g);
+      renderStudy();
+    }
+
+    function goNextScenario() {
+      const idx = scenarios.findIndex(s => s.id === currentId);
+      if (idx >= 0 && idx < scenarios.length - 1) {
+        selectScenario(scenarios[idx + 1].id);
+      } else {
+        setView('note');
+      }
+    }
+
+    function choose(isNatural) {
+      if (isNatural) {
+        affinity = Math.min(100, affinity + 50);
+        reaction = 'happy';
+        if (affinity >= 100 && !completed.includes(currentId)) {
+          completed.push(currentId);
+          localStorage.setItem('unlearn_completed_ids', JSON.stringify(completed));
+        }
+      } else {
+        affinity = Math.max(0, affinity - 20);
+        reaction = 'confused';
+      }
+      updateHeader();
+      renderDayTabs();
+      renderStudy();
+    }
+
+    function pronHtml(text) {
+      return showPron ? `<div class="text-xs text-slate-500 mt-0.5">${text}</div>` : '';
+    }
+
+    function renderLangBlock(data, l) {
+      const label = l === 'en' ? 'English' : '日本語';
+      return `
+        <div class="border border-slate-200 rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-indigo-600">${label}</span>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${reaction === 'happy' ? 'bg-emerald-100 text-emerald-800' : reaction === 'confused' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}">
+              ${reaction === 'happy' ? '😊 호감도 UP!' : reaction === 'confused' ? '💦 당황!' : '대화 중'}
+            </span>
+          </div>
+          <div class="bg-rose-50 border border-rose-100 rounded-lg p-2.5">
+            <div class="text-[11px] font-bold text-rose-600">STEP 1. 버릴 직역 습관</div>
+            <div class="text-sm font-semibold line-through text-slate-700 mt-0.5">${data.literal}</div>
+            ${pronHtml(data.literalPron)}
+          </div>
+          <div class="bg-emerald-50 border border-emerald-100 rounded-lg p-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-emerald-700">STEP 2. 실생활 표현</span>
+              <button onclick="speak(\`${data.natural.replace(/`/g,'')}\`, '${l}')" class="text-[11px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200">🔊 듣기</button>
+            </div>
+            <div class="text-sm font-bold text-slate-900 mt-0.5">${data.natural}</div>
+            ${pronHtml(data.naturalPron)}
+            <p class="text-[11px] text-slate-600 mt-1.5">${data.tip}</p>
+          </div>
+          <div class="bg-slate-50 rounded-lg p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-slate-500">STEP 3. 실전 바꿔 말하기 (호감도 100% 시 다음 Day 열림)</div>
+            <div class="bg-white border border-slate-200 rounded-lg p-2">
+              <div class="text-sm font-semibold">${data.npc}</div>
+              ${pronHtml(data.npcPron)}
+            </div>
+            <div class="grid grid-cols-1 gap-1.5">
+              <button onclick="choose(false)" class="text-left text-xs p-2 rounded-lg border border-slate-200 bg-white hover:bg-rose-50">
+                ${data.literal} ${showPron ? `<span class="text-slate-400">${data.literalPron}</span>` : ''}
+              </button>
+              <button onclick="choose(true)" class="text-left text-xs p-2 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 font-semibold">
+                ${data.natural} ${showPron ? `<span class="text-indigo-400">${data.naturalPron}</span>` : ''}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStudy() {
+      const s = scenarios.find(x => x.id === currentId) || scenarios[0];
+      const avatar = partnerGender === 'male' ? '🧑‍💼' : '💃';
+      const isDone = affinity >= 100;
+      const animClass = reaction === 'confused' ? 'anim-shake ring-2 ring-rose-400' : reaction === 'happy' ? 'anim-pop ring-2 ring-emerald-400' : '';
+
+      document.getElementById('studyArea').innerHTML = `
+        <div class="flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl ${animClass}">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-2xl">${avatar}</div>
+            <div>
+              <div class="text-sm font-bold">${s.day || 'AI'} · ${s.title} (${s.partner || '파트너'})</div>
+              <div class="flex items-center gap-2 mt-1">
+                <div class="w-28 h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full ${isDone ? 'bg-pink-500' : affinity < 40 ? 'bg-rose-500' : 'bg-indigo-500'} transition-all" style="width:${affinity}%"></div>
+                </div>
+                <span class="text-xs font-bold">${affinity}% ${isDone ? 'MAX 💖' : ''}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <button onclick="setGender('male')" class="text-[11px] px-2 py-1 rounded ${partnerGender === 'male' ? 'bg-slate-900 text-white' : 'bg-white border'}">남성</button>
+            <button onclick="setGender('female')" class="text-[11px] px-2 py-1 rounded ${partnerGender === 'female' ? 'bg-pink-600 text-white' : 'bg-white border'}">여성</button>
+          </div>
+        </div>
+        ${isDone ? `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-emerald-800">🎉 ${s.title} 표현을 익혔어요!</span>
+            <button onclick="goNextScenario()" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">
+              ${scenarios.findIndex(x => x.id === currentId) < scenarios.length - 1 ? '다음 표현으로 →' : '7일 정리노트 보기 →'}
+            </button>
+          </div>
+        ` : ''}
+        ${lang === 'both'
+          ? renderLangBlock(s.en, 'en') + renderLangBlock(s.jp, 'jp')
+          : renderLangBlock(s[lang], lang)}
+      `;
+    }
+
+    function renderNote() {
+      const list = document.getElementById('noteList');
+      list.innerHTML = scenarios.map(s => {
+        const isDone = completed.includes(s.id);
+        return `
+          <div class="border ${isDone ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-sm font-extrabold">${s.icon || '✨'} ${s.day || 'AI'} · ${s.title}</div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${isDone ? '학습 완료' : '학습 전'}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="bg-white rounded-lg border border-slate-200 p-2">
+                <div class="font-bold text-indigo-600 mb-1">English</div>
+                <div class="line-through text-rose-500">${s.en.literal}</div>
+                <div class="font-bold text-slate-900 mt-0.5">${s.en.natural}</div>
+                ${showPron ? `<div class="text-slate-500">${s.en.naturalPron}</div>` : ''}
+                <div class="text-[11px] text-slate-600 mt-1">${s.en.tip}</div>
+              </div>
+              <div class="bg-white rounded-lg border border-slate-200 p-2">
+                <div class="font-bold text-indigo-600 mb-1">日本語</div>
+                <div class="line-through text-rose-500">${s.jp.literal}</div>
+                <div class="font-bold text-slate-900 mt-0.5">${s.jp.natural}</div>
+                ${showPron ? `<div class="text-slate-500">${s.jp.naturalPron}</div>` : ''}
+                <div class="text-[11px] text-slate-600 mt-1">${s.jp.tip}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function resetProgress() {
+      if (!confirm('7일 학습 완료 기록을 초기화할까요?')) return;
+      completed = [];
+      localStorage.setItem('unlearn_completed_ids', '[]');
+      affinity = 50;
+      reaction = 'neutral';
+      updateHeader();
+      renderDayTabs();
+      renderNote();
+      renderStudy();
+    }
+
+    function openKeyModal() {
+      document.getElementById('apiKeyInput').value = localStorage.getItem('gemini_api_key') || '';
+      document.getElementById('keyModal').classList.remove('hidden');
+    }
+    function closeKeyModal() { document.getElementById('keyModal').classList.add('hidden'); }
+    function saveApiKey() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      if (val) localStorage.setItem('gemini_api_key', val);
+      closeKeyModal();
+      updateHeader();
+    }
+    function clearApiKey() {
+      localStorage.removeItem('gemini_api_key');
+      document.getElementById('apiKeyInput').value = '';
+      updateHeader();
+    }
+
+    async function generateScenario() {
+      const apiKey = localStorage.getItem('gemini_api_key');
+      if (!apiKey) {
+        alert('먼저 우측 상단 [🔑 API 키] 버튼을 눌러 Gemini API 키를 입력해 주세요.');
+        openKeyModal();
+        return;
+      }
+      const topic = document.getElementById('customTopic').value.trim();
+      if (!topic) return alert('생성할 상황을 입력해 주세요.');
+
+      const btn = document.getElementById('genBtn');
+      btn.disabled = true;
+      btn.textContent = '생성중...';
+
+      try {
+        const prompt = `한국인 학습자가 "${topic}" 상황에서 흔히 하는 직역 습관을 버리고 실생활 표현으로 바꾸는 영어/일본어 데이터를 JSON 형식으로만 반환해. 코드블록 없이 순수 JSON만 출력해.
+{"day":"AI","title":"${topic}","icon":"✨","partner":"상대역","en":{"literal":"","literalPron":"[한글발음]","natural":"","naturalPron":"[한글발음]","tip":"","npc":"","npcPron":"[한글발음]"},"jp":{"literal":"","literalPron":"[한글발음]","natural":"","naturalPron":"[한글발음]","tip":"","npc":"","npcPron":"[한글발음]"}}`;
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const json = await res.json();
+        let text = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        text = text.replace(/```json|```/g, '').trim();
+        const item = JSON.parse(text);
+        item.id = 'ai_' + Date.now();
+        item.isAI = true;
+
+        scenarios.push(item);
+        localStorage.setItem('unlearn_week_scenarios', JSON.stringify(scenarios));
+        currentId = item.id;
+        affinity = 50;
+        reaction = 'neutral';
+        document.getElementById('customTopic').value = '';
+        renderDayTabs();
+        renderStudy();
+      } catch (e) {
+        alert('생성에 실패했습니다. API 키와 네트워크 상태를 확인해 주세요.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '생성';
+      }
+    }
+
+    updateHeader();
+    renderDayTabs();
+    renderStudy();
+  </script>
+</body>
+</html>
